@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AOD</title>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="credits" content="Based on the Godot fan rebuild by Sparky125. Private expansion, not affiliated with the rights holders.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AOD">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="touch.png">
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+body{color:#fff;background:#000;overflow:hidden;touch-action:none}
+#canvas{display:block}
+#canvas:focus{outline:none}
+#status{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#splash{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#bar{position:absolute;bottom:12%;left:25%;width:50%;height:12px;border:2px solid #6b6455;border-radius:8px;background:#0009;overflow:hidden}
+#fill{height:100%;width:0;background:linear-gradient(#ffe58a,#c98a1d)}
+#note{position:absolute;bottom:calc(12% + 24px);left:0;right:0;text-align:center;font:15px/1.4 system-ui,sans-serif;text-shadow:0 1px 3px #000}
+#note a{color:#ffd185}
+#pick{position:absolute;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:14px;background:#000d;font:17px/1.45 system-ui,sans-serif;text-align:center;padding:20px}
+#pick[hidden]{display:none}
+#pick p{max-width:34rem;margin:0}
+#pick button{min-width:260px;min-height:48px;border:2px solid #a38b4d;border-radius:8px;background:#2b2620;color:#ffe58a;font:inherit;cursor:pointer}
+#pick button:focus-visible{outline:3px solid #fff}
+</style>
+</head>
+<body>
+<canvas id="canvas" aria-label="Game">Your browser does not support the canvas tag.</canvas>
+<div id="status">
+  <img id="splash" alt="" hidden>
+  <div id="note" role="status">Loading…</div>
+  <div id="bar"><div id="fill"></div></div>
+  </div>
+<div id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-text" dir="rtl" lang="ar" hidden><p id="pick-text"></p><button id="pick-there"></button><button id="pick-here"></button></div>
+<script src="audio-73734d5904.js"></script>
+<script src="index-4e56d606d3.js"></script>
+<script>
+{
+const PARTS = {"wasm": [["e-cd8f09a75203.bin", 3600028], ["e-479585e60ed4.bin", 3600028], ["e-a794c873e091.bin", 2874494]], "pck": [["g-3724d1fb0bd5.bin", 3600028], ["g-3555ec388d89.bin", 3600028], ["g-d32c2e3f4e31.bin", 3600028], ["g-b32bc5e79f1a.bin", 3600028], ["g-63b619f308ff.bin", 3600028], ["g-8cc66121a3bc.bin", 3600028], ["g-4adc45ec9e7d.bin", 3600028], ["g-309747c418e7.bin", 3600028], ["g-bf699a8b07c5.bin", 3600028], ["g-78a23676a5d9.bin", 3157368]]};
+const SONGS = {"music_in_game_1": ["s-a90b497b2ba8.bin", 1525305], "music_in_game_2": ["s-510f6eb87fa3.bin", 720672], "music_loop": ["s-89f34b80602c.bin", 965632], "music_prologue": ["s-878fca70644e.bin", 251820]};
+const EXTRA = {"splash": ["p-0ce49a9f7e2c.bin", 92193]};
+const note = document.getElementById('note'), fill = document.getElementById('fill');
+const say = (t) => { note.textContent = t; };
+
+// ---- big files come in pieces, are kept in the browser's cache, and are joined here
+const total = Object.values(PARTS).flat().reduce((n, p) => n + p[1], 0);
+let got = 0;
+const count = (n) => { got += n; const k = Math.min(got / total, 1); fill.style.width = (k * 100).toFixed(1) + '%'; say(k < 1 ? `Loading ${Math.floor(k * 100)}%` : 'Starting…'); };
+const plainFetch = window.fetch.bind(window);
+let box = null;
+const openBox = (async () => { try { box = await caches.open('aod-files'); const keep = new Set([...Object.values(PARTS).flat(), ...Object.values(SONGS), ...Object.values(EXTRA)].map((p) => new URL(p[0], location.href).href)); for (const k of await box.keys()) if (!keep.has(k.url)) await box.delete(k); } catch { box = null; } })();
+// ---- the files are locked; the key is the part of the owner's link after the #
+const secret = (() => { const h = location.hash.slice(1); try { if (h) localStorage.setItem('k_box', h); return h || localStorage.getItem('k_box') || ''; } catch { return h; } })();
+if (secret && !location.hash) history.replaceState(null, '', '#' + secret);   // so an icon made from here keeps the key
+const lockKey = (async () => { const t = atob(secret.replace(/-/g, '+').replace(/_/g, '/')), u = Uint8Array.from(t, (c) => c.charCodeAt(0)); return crypto.subtle.importKey('raw', u, 'AES-GCM', false, ['decrypt']); })();
+lockKey.catch(() => {});
+const piece = async (f, quiet) => { const b = await locked(f, quiet); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12) }, await lockKey, new Uint8Array(b, 12)); };
+async function locked([name, size], quiet) {
+  const seen = quiet ? () => {} : count;
+  await openBox;
+  try { const hit = box && await box.match(name); if (hit) { const b = await hit.arrayBuffer(); if (b.byteLength === size) { seen(size); return b; } } } catch {}
+  for (let attempt = 0; ; attempt++) {
+    let read = 0;
+    try {
+      const r = await plainFetch(name);
+      if (!r.ok) throw new Error(name + ' ' + r.status);
+      const out = new Uint8Array(size), rd = r.body.getReader();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; out.set(value, read); read += value.length; seen(value.length); }
+      if (read !== size) throw new Error(name + ' came short');
+      try { box && await box.put(name, new Response(out)); } catch {}
+      return out.buffer;
+    } catch (e) { if (!quiet) got -= read; if (attempt >= 3) throw e; await new Promise((k) => setTimeout(k, 800 * (attempt + 1))); }
+  }
+}
+async function whole(kind) {
+  const list = PARTS[kind], bufs = [];
+  // one after another: two copies of an 80 MB file at once is too much for a phone
+  for (const p of list) bufs.push(await piece(p));
+  const all = new Blob(bufs).stream();
+  return kind === 'wasm' ? new Response(all.pipeThrough(new DecompressionStream('gzip')), { headers: { 'content-type': 'application/wasm' } }) : new Response(all);
+}
+for (const [k, f] of Object.entries(SONGS)) AodAudio.files[k] = () => piece(f, true);
+window.fetch = (what, opts) => {
+  const u = String(what && what.url || what);
+  if (/index\.wasm(\?|$)/.test(u)) return whole('wasm');
+  if (/index\.pck(\?|$)/.test(u)) return whole('pck');
+  return plainFetch(what, opts);
+};
+
+// ---- progress is kept in this browser; a copy goes to the page's own private store so a cleared browser can get it back
+const IDB = '/userfs', STORE = 'FILE_DATA';
+const idb = (make) => new Promise((ok, no) => { const q = indexedDB.open(IDB, 21); q.onupgradeneeded = () => { const s = q.result.objectStoreNames.contains(STORE) ? q.transaction.objectStore(STORE) : q.result.createObjectStore(STORE); if (!s.indexNames.contains('timestamp')) s.createIndex('timestamp', 'timestamp', { unique: false }); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+const wait = (rq) => new Promise((ok, no) => { rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); });
+async function snapshot() {
+  const out = { files: {}, ls: {} };
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('aod_')) out.ls[k] = localStorage.getItem(k); } } catch {}
+  const d = await idb();
+  const s = d.transaction(STORE).objectStore(STORE), keys = await wait(s.getAllKeys()), vals = await wait(s.getAll());
+  keys.forEach((k, i) => { const v = vals[i]; if (/\.json$/.test(k) && v.contents) out.files[k] = [v.mode, +v.timestamp, new TextDecoder().decode(v.contents)]; else if (!v.contents) out.files[k] = [v.mode, +v.timestamp, null]; });
+  d.close(); return out;
+}
+async function restore(data) {
+  for (const [k, v] of Object.entries(data.ls || {})) localStorage.setItem(k, v);
+  const d = await idb(), t = d.transaction(STORE, 'readwrite'), s = t.objectStore(STORE);
+  for (const [k, [mode, ts, text]] of Object.entries(data.files || {})) { const e = { mode, timestamp: new Date(ts) }; if (text != null) e.contents = new TextEncoder().encode(text); s.put(e, k); }
+  await new Promise((ok, no) => { t.oncomplete = ok; t.onerror = () => no(t.error); }); d.close();
+}
+const hasSave = () => { try { return !!localStorage.getItem('aod_save'); } catch { return false; } };
+const cloud = Promise.resolve(null);
+const timeout = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(() => ok(undefined), ms))]);
+const keep = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const mark = { get: () => +keep.get('bk_at') || 0, set: (t) => keep.set('bk_at', t) };      // the shared copy this device last had in hand
+const sum = (t) => { let h = 5381; for (let i = 0; i < (t || '').length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h + '.' + (t || '').length; };
+// what counts as progress (a new time stamp or a volume change does not)
+const state = (text) => { try { const d = JSON.parse(text); return JSON.stringify([d.current_wave, d.peak_wave, d.gold, d.total_gold, d.ng_cycle || 0, d.difficulty, d.type_levels, d.weapon_locks, d.xgifts, d.xpaid, d.slots]); } catch { return ''; } };
+const settle = (text) => keep.set('bk_sum', sum(state(text)));
+const changed = (text) => keep.get('bk_sum') !== sum(state(text));                         // played on since the last exchange
+const info = (text) => { try { const d = JSON.parse(text); return { wave: d.current_wave, plus: d.ng_cycle || 0, gold: Math.round(d.gold || 0), fresh: d.current_wave <= 1 && !d.total_gold && !d.ng_cycle }; } catch { return null; } };
+const when = (t) => t ? new Date(t).toLocaleString('ar', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+const label = (who, d, t) => `${who}: المرحلة ${d.wave}${'+'.repeat(d.plus)} · ذهب ${d.gold.toLocaleString('en')}${t ? ' · ' + when(t) : ''}`;
+let asking = null;
+const choose = (there, here, at) => asking || (asking = new Promise((ok) => {
+  const box = document.getElementById('pick'), a = document.getElementById('pick-there'), b = document.getElementById('pick-here');
+  document.getElementById('pick-text').textContent = 'لعبت على جهازين. أي نسخة تبي تكمل؟';
+  const done = (v) => { box.hidden = true; asking = null; ok(v); };
+  a.textContent = label('الجهاز الثاني', there, at); b.textContent = label('هذا الجهاز', here);
+  a.onclick = () => done(true); b.onclick = () => done(false);
+  box.hidden = false;
+}));
+// 'same' nothing to do, 'take' the shared copy is newer and nothing is lost here, 'ask' both were played on
+function compare(save, at) {
+  if (!hasSave()) return 'take';
+  if (at === mark.get()) return 'same';
+  const mine = keep.get('aod_save'); let there; try { there = JSON.parse(save).ls.aod_save; } catch { return 'same'; }
+  const t = info(there), h = info(mine);
+  if (!t || t.fresh && !(h && h.fresh)) return 'same';
+  if (state(there) === state(mine)) { mark.set(at); settle(mine); return 'same'; }
+  return h && !h.fresh && changed(mine) ? 'ask' : 'take';
+}
+async function shared() {
+  const doc = await timeout(cloud, 6000); if (!doc) return null;
+  const snap = await timeout(doc.get(), 6000); if (!snap || !snap.exists) return null;
+  return { doc, ...snap.data() };
+}
+async function adopt(save, at) { const d = JSON.parse(save); await restore(d); mark.set(at); settle(d.ls && d.ls.aod_save); }
+// the copy that was not picked stays in a drawer, so a wrong tap can be undone
+async function drawer(text) { try { const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); await db.doc('data/users/' + await user.id() + '/save_prev').set({ save: text, at: Date.now() }); } catch (e) { console.warn('drawer', e); } }
+async function bringBack() {
+  const s = await shared(); if (!s) return false;
+  const r = compare(s.save, s.at); if (r === 'same') return false;
+  if (r === 'ask') {
+    const here = JSON.stringify(await snapshot());
+    if (!await choose(info(JSON.parse(s.save).ls.aod_save), info(keep.get('aod_save')), s.at)) { await drawer(s.save); mark.set(s.at); keep.set('bk_sum', ''); return false; }
+    await drawer(here);
+  }
+  await adopt(s.save, s.at); return true;
+}
+let busy = false, held = false;
+async function putAway() {
+  if (busy || held || asking || !hasSave()) return;
+  busy = true;
+  try {
+    const mine = keep.get('aod_save'), now = sum(mine + '|' + keep.get('aod_settings'));
+    if (now !== keep.get('bk_last')) {
+      const doc = await cloud;
+      if (doc) {
+        const snap = await doc.get(), other = snap && snap.exists ? snap.data() : null;
+        if (other && other.at !== mark.get() && compare(other.save, other.at) !== 'same') held = true;   // the other device moved on: never write over it, ask first
+        else { const at = Date.now(); await doc.set({ save: JSON.stringify(await snapshot()), at }); mark.set(at); settle(mine); keep.set('bk_last', now); }
+      }
+    }
+  } catch (e) { console.warn('backup', e); }
+  busy = false;
+}
+// coming back to this tab: did the other device play meanwhile?
+async function lookAgain() {
+  if (asking || busy) return;
+  try { if (await bringBack()) location.reload(); else if (held) { held = false; putAway(); } } catch (e) { console.warn(e); }
+}
+
+// ---- start
+const fail = (e) => { console.error(e); say('The game didn’t load completely. Check the connection and open the page again.'); };
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) say('This browser is missing: ' + missing.join(', '));
+else (async () => {
+  try { const pic = await piece(EXTRA.splash, true), im = document.getElementById('splash'); im.src = URL.createObjectURL(new Blob([pic], { type: 'image/png' })); im.hidden = false; }
+  catch (e) { console.warn(e); say(!secret || e.name === 'OperationError' || e.name === 'DataError' || e.name === 'InvalidCharacterError' ? 'الصفحة مقفلة. افتحها من رابطك الخاص كامل.' : 'ما قدرت أحمّل اللعبة. تأكد من النت وافتحها مرة ثانية.'); document.getElementById('bar').hidden = true; return; }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+  const engine = new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 35557340, "index.wasm": 39509339}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4});
+  await engine.startGame({});
+  document.getElementById('status').remove();
+  setTimeout(AodAudio.preload, 4000);
+  setTimeout(putAway, 15000);
+  setInterval(putAway, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) putAway(); else lookAgain(); });
+})().catch(fail);
+}
+</script>
+</body>
+</html>
