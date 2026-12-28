@@ -40,10 +40,10 @@ body{color:#fff;background:#000;overflow:hidden;touch-action:none}
   </div>
 <div id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-text" dir="rtl" lang="ar" hidden><p id="pick-text"></p><button id="pick-there"></button><button id="pick-here"></button></div>
 <script src="audio-73734d5904.js"></script>
-<script src="index-4e56d606d3.js"></script>
+<script src="index-edddc12051.js"></script>
 <script>
 {
-const PARTS = {"wasm": [["e-cd8f09a75203.bin", 3600028], ["e-479585e60ed4.bin", 3600028], ["e-a794c873e091.bin", 2874494]], "pck": [["g-3724d1fb0bd5.bin", 3600028], ["g-3555ec388d89.bin", 3600028], ["g-d32c2e3f4e31.bin", 3600028], ["g-b32bc5e79f1a.bin", 3600028], ["g-63b619f308ff.bin", 3600028], ["g-8cc66121a3bc.bin", 3600028], ["g-4adc45ec9e7d.bin", 3600028], ["g-309747c418e7.bin", 3600028], ["g-bf699a8b07c5.bin", 3600028], ["g-78a23676a5d9.bin", 3157368]]};
+const PARTS = {"wasm": [["e-cd8f09a75203.bin", 3600028], ["e-479585e60ed4.bin", 3600028], ["e-a794c873e091.bin", 2874494]], "pck": [["g-1e8d96c9260e.bin", 3600028], ["g-3555ec388d89.bin", 3600028], ["g-d32c2e3f4e31.bin", 3600028], ["g-b32bc5e79f1a.bin", 3600028], ["g-63b619f308ff.bin", 3600028], ["g-8cc66121a3bc.bin", 3600028], ["g-23e2f33edf75.bin", 3600028], ["g-09e21a577496.bin", 3600028], ["g-68973c339873.bin", 3600028], ["g-4c7c80afa197.bin", 3160892]]};
 const SONGS = {"music_in_game_1": ["s-a90b497b2ba8.bin", 1525305], "music_in_game_2": ["s-510f6eb87fa3.bin", 720672], "music_loop": ["s-89f34b80602c.bin", 965632], "music_prologue": ["s-878fca70644e.bin", 251820]};
 const EXTRA = {"splash": ["p-0ce49a9f7e2c.bin", 92193]};
 const note = document.getElementById('note'), fill = document.getElementById('fill');
@@ -193,7 +193,7 @@ else (async () => {
   try { const pic = await piece(EXTRA.splash, true), im = document.getElementById('splash'); im.src = URL.createObjectURL(new Blob([pic], { type: 'image/png' })); im.hidden = false; }
   catch (e) { console.warn(e); say(!secret || e.name === 'OperationError' || e.name === 'DataError' || e.name === 'InvalidCharacterError' ? 'الصفحة مقفلة. افتحها من رابطك الخاص كامل.' : 'ما قدرت أحمّل اللعبة. تأكد من النت وافتحها مرة ثانية.'); document.getElementById('bar').hidden = true; return; }
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
-  const engine = new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 35557340, "index.wasm": 39509339}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4});
+  const engine = new Engine({"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "index", "experimentalVK": false, "fileSizes": {"index.pck": 35560864, "index.wasm": 39509339}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4});
   await engine.startGame({});
   document.getElementById('status').remove();
   setTimeout(AodAudio.preload, 4000);
